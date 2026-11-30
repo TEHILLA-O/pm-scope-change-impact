@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Fraunces, Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import { Shell } from "@/components/shell";
 import { AppToaster } from "@/components/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,8 +9,24 @@ import { siteUrl } from "@/lib/site";
 import { getDesk } from "@/lib/store";
 import "./globals.css";
 
-const sans = Outfit({ subsets: ["latin"], variable: "--font-sans", weight: ["400", "500", "600"] });
-const serif = Fraunces({ subsets: ["latin"], variable: "--font-serif" });
+const sans = localFont({
+  src: [
+    { path: "./fonts/outfit-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/outfit-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/outfit-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
+  variable: "--font-sans",
+  display: "swap",
+});
+const serif = localFont({
+  src: [
+    { path: "./fonts/fraunces-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/fraunces-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/fraunces-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
+  variable: "--font-serif",
+  display: "swap",
+});
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
