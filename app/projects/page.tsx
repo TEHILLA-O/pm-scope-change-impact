@@ -3,8 +3,8 @@ import { PageIntro } from "@/components/visuals";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getDesk } from "@/lib/store";
 
-export default function ProjectsPage() {
-  const desk = getDesk();
+export default async function ProjectsPage() {
+  const desk = await getDesk();
   const projects = desk.projects();
   const requests = desk.requests();
 

@@ -3,8 +3,8 @@ import { ImpactTiles, PageIntro, RecommendationPill, StatusPill } from "@/compon
 import { formatDate } from "@/lib/format";
 import { getDesk } from "@/lib/store";
 
-export default function DeskPage() {
-  const desk = getDesk();
+export default async function DeskPage() {
+  const desk = await getDesk();
   const requests = desk.requests();
   const projects = desk.projects();
   const incoming = requests.filter((request) => request.status === "incoming");

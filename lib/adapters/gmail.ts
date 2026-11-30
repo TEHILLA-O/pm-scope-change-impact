@@ -1,3 +1,6 @@
+import { log } from "@/lib/log";
+import { fetchRetry } from "@/lib/net";
+
 function encodeRaw(from: string, to: string, subject: string, body: string): string {
   const message = [
     `From: ${from}`,
@@ -19,7 +22,7 @@ export async function sendGmail(input: {
   const token = process.env.GMAIL_ACCESS_TOKEN;
   if (!token) return { mocked: true };
   const from = process.env.GMAIL_FROM || "Harbor Pine <studio@harborpine.example>";
-  const response = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+  const response = await fetchRetry("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -30,8 +33,8 @@ export async function sendGmail(input: {
     }),
   });
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail.slice(0, 180) || "Gmail did not accept the message.");
+    log("warn", "gmail rejected the message", { status: response.status });
+    throw new Error("Gmail did not accept the message.");
   }
   return { mocked: false };
 }

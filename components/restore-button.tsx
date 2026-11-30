@@ -32,7 +32,11 @@ export function RestoreButton() {
               disabled={pending}
               onClick={() => {
                 start(async () => {
-                  await restoreSampleDesk();
+                  const result = await restoreSampleDesk();
+                  if (!result.ok) {
+                    toast(result.error);
+                    return;
+                  }
                   setOpen(false);
                   toast("Sample desk restored.");
                   router.refresh();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { decideRequest } from "@/lib/actions";
@@ -23,10 +24,14 @@ export function ApprovalActions({
   requestId,
   recommendation,
   people,
+  canWrite,
+  mode,
 }: {
   requestId: string;
   recommendation: RecommendationKind;
   people: { id: string; name: string; role: string }[];
+  canWrite: boolean;
+  mode: "read_only" | "sign_in";
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -47,7 +52,7 @@ export function ApprovalActions({
     start(async () => {
       const result = await decideRequest({ id: requestId, decision, actor, note });
       if (!result.ok) {
-        setError(result.error);
+        setError(result.error ?? "The decision could not be recorded.");
         return;
       }
       setOpen(false);
@@ -62,6 +67,23 @@ export function ApprovalActions({
   }
 
   const others = order.filter((kind) => kind !== recommendation);
+
+  if (!canWrite) {
+    return (
+      <p className="max-w-sm text-sm leading-6 text-muted">
+        {mode === "sign_in" ? (
+          <>
+            Sign in to record a decision.{" "}
+            <Link href="/login" className="underline decoration-line underline-offset-4">
+              Sign in
+            </Link>
+          </>
+        ) : (
+          "This public demo is read only. The sample decisions stay as they are."
+        )}
+      </p>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">

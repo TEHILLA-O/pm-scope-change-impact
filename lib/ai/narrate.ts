@@ -1,6 +1,7 @@
 import type { AnalysisFacts } from "@/lib/analyze";
 import { cleanCopy } from "@/lib/format";
 import { recommendationLabel } from "@/lib/labels";
+import { fetchRetry } from "@/lib/net";
 import { NarrativeSchema } from "@/lib/schemas";
 import type { NarrativeSource, Recommendation } from "@/lib/types";
 
@@ -51,20 +52,19 @@ function promptFor(facts: AnalysisFacts, title: string, project: string): string
 }
 
 async function complete(provider: ProviderName, prompt: string): Promise<unknown> {
-  const signal = AbortSignal.timeout(12000);
   if (provider === "gemini") {
     const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-    const response = await fetch(
+    const response = await fetchRetry(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal,
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
         }),
       },
+      { timeoutMs: 12000 },
     );
     if (!response.ok) throw new Error("Gemini did not answer.");
     const data = (await response.json()) as {
@@ -76,7 +76,7 @@ async function complete(provider: ProviderName, prompt: string): Promise<unknown
   }
 
   const isGroq = provider === "groq";
-  const response = await fetch(
+  const response = await fetchRetry(
     isGroq ? "https://api.groq.com/openai/v1/chat/completions" : "https://api.openai.com/v1/chat/completions",
     {
       method: "POST",
@@ -84,7 +84,6 @@ async function complete(provider: ProviderName, prompt: string): Promise<unknown
         "Content-Type": "application/json",
         Authorization: `Bearer ${isGroq ? process.env.GROQ_API_KEY : process.env.OPENAI_API_KEY}`,
       },
-      signal,
       body: JSON.stringify({
         model: isGroq ? process.env.GROQ_MODEL || "llama-3.3-70b-versatile" : process.env.OPENAI_MODEL || "gpt-4o-mini",
         temperature: 0.2,
@@ -95,6 +94,7 @@ async function complete(provider: ProviderName, prompt: string): Promise<unknown
         ],
       }),
     },
+    { timeoutMs: 12000 },
   );
   if (!response.ok) throw new Error("The model did not answer.");
   const data = (await response.json()) as { choices?: { message?: { content?: string } }[] };

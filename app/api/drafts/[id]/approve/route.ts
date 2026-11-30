@@ -1,25 +1,19 @@
-import { fail, guard, json } from "@/lib/http";
+import { sessionFromRequest } from "@/lib/auth";
+import { fail, readJson, withApi } from "@/lib/http";
+import { IdSchema, ReleaseDraftSchema } from "@/lib/schemas";
 import { getDesk } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const blocked = guard(request);
-  if (blocked) return blocked;
-  const { id } = await context.params;
-  let actor = "Amira Solano";
-  try {
-    const body = (await request.json()) as { actor?: string };
-    if (body.actor && body.actor.trim().length >= 2) actor = body.actor.trim();
-  } catch {
-    // An empty body still releases the draft for the default actor.
-  }
-  try {
-    const draft = await getDesk().releaseDraft(id, actor);
-    return json({ draft });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "The draft could not be released.";
-    const status = message.includes("not on the desk") ? 404 : 400;
-    return fail(message, status);
-  }
+export function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  return withApi(request, "write", async () => {
+    const { id } = await context.params;
+    if (!IdSchema.safeParse(id).success) return fail("That id is not valid.");
+    const body = await readJson(request, ReleaseDraftSchema);
+    if (body instanceof Response) return body;
+    const session = sessionFromRequest(request);
+    const actor = body.actor?.trim() || session?.name || "API";
+    const draft = await (await getDesk()).releaseDraft(id, actor);
+    return { draft };
+  });
 }

@@ -3,8 +3,8 @@ import { PageIntro, RecommendationPill } from "@/components/visuals";
 import { signedDays, signedPercent } from "@/lib/format";
 import { getDesk } from "@/lib/store";
 
-export default function ApprovalsPage() {
-  const desk = getDesk();
+export default async function ApprovalsPage() {
+  const desk = await getDesk();
   const incoming = desk.requests({ status: "incoming" });
   const names = new Map(desk.projects().map((project) => [project.id, project.name]));
 

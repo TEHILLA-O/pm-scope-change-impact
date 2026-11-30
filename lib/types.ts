@@ -224,6 +224,14 @@ export type NotionPage = {
   url: string | null;
 };
 
+export type SecurityEvent = {
+  id: string;
+  at: string;
+  actor: string;
+  action: string;
+  note: string;
+};
+
 export type Database = {
   version: 1;
   people: Person[];
@@ -233,4 +241,5 @@ export type Database = {
   drafts: DraftMessage[];
   sheets: SheetRow[];
   notion: NotionPage[];
+  security: SecurityEvent[];
 };

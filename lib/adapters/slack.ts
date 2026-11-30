@@ -1,3 +1,6 @@
+import { log } from "@/lib/log";
+import { fetchRetry } from "@/lib/net";
+
 export async function sendSlack(input: {
   channel: string;
   text: string;
@@ -5,7 +8,7 @@ export async function sendSlack(input: {
   const token = process.env.SLACK_BOT_TOKEN;
   if (!token) return { mocked: true };
   const channel = process.env.SLACK_DEFAULT_CHANNEL || input.channel;
-  const response = await fetch("https://slack.com/api/chat.postMessage", {
+  const response = await fetchRetry("https://slack.com/api/chat.postMessage", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -15,7 +18,8 @@ export async function sendSlack(input: {
   });
   const data = (await response.json()) as { ok?: boolean; error?: string };
   if (!response.ok || !data.ok) {
-    throw new Error(data.error || "Slack did not accept the message.");
+    log("warn", "slack rejected the message", { status: response.status });
+    throw new Error("Slack did not accept the message.");
   }
   return { mocked: false };
 }

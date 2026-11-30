@@ -18,6 +18,7 @@ import {
 } from "@/components/visuals";
 import { formatDate, formatDateTime, formatMoney, signedPercent } from "@/lib/format";
 import { decisionStatus, recommendationLabel } from "@/lib/labels";
+import { pageAccess } from "@/lib/access";
 import { getDesk } from "@/lib/store";
 import { cn } from "@/lib/cn";
 
@@ -37,7 +38,8 @@ export default async function RequestPage({
 }) {
   const { id } = await params;
   const { view } = await searchParams;
-  const desk = getDesk();
+  const desk = await getDesk();
+  const access = await pageAccess();
   const request = desk.request(id);
   if (!request) notFound();
   const project = desk.project(request.projectId);
@@ -152,7 +154,13 @@ export default async function RequestPage({
                   <WordingNote source={request.recommendation.source} />
                 </div>
               </div>
-              <ApprovalActions requestId={request.id} recommendation={request.recommendation.kind} people={people} />
+              <ApprovalActions
+                requestId={request.id}
+                recommendation={request.recommendation.kind}
+                people={people}
+                canWrite={access.canWrite}
+                mode={access.mode}
+              />
             </div>
           </Card>
         </div>
@@ -224,7 +232,7 @@ export default async function RequestPage({
             Slack and email stay here until a person approves the send. Recording a decision does not send them.
           </p>
           <div className="mt-4">
-            <DraftList drafts={drafts} people={people} />
+            <DraftList drafts={drafts} people={people} canWrite={access.canWrite} mode={access.mode} />
           </div>
         </Card>
       ) : null}

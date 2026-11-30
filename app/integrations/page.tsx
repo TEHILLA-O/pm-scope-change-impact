@@ -1,5 +1,6 @@
 import { PageIntro } from "@/components/visuals";
 import { RestoreButton } from "@/components/restore-button";
+import { pageAccess } from "@/lib/access";
 import { formatDateTime } from "@/lib/format";
 import { sourceLabel } from "@/lib/labels";
 import { getDesk } from "@/lib/store";
@@ -13,8 +14,9 @@ const rows = [
   { key: "gmail", label: "Gmail", detail: "A draft is prepared for the requester. It sends only after Approve send." },
 ] as const;
 
-export default function IntegrationsPage() {
-  const desk = getDesk();
+export default async function IntegrationsPage() {
+  const desk = await getDesk();
+  const access = await pageAccess();
   const status = desk.status();
   const flags: Record<string, boolean | string> = {
     ai: status.ai,
@@ -31,8 +33,26 @@ export default function IntegrationsPage() {
         kicker="Connections"
         title="What is live, and what is sample data"
         lede="The desk runs with no keys. Connect a service only when you want the real write."
-        action={<RestoreButton />}
+        action={access.canRestore ? <RestoreButton /> : null}
       />
+      <ul className="mb-3 grid gap-3 sm:grid-cols-2">
+        <li className="rounded-card border border-line bg-card p-4 shadow-card">
+          <h2 className="font-serif text-xl">Storage</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            {status.storage === "postgres"
+              ? "Postgres is live. Decisions stay after a cold start."
+              : "Demo store. Set DATABASE_URL to keep decisions after a cold start."}
+          </p>
+        </li>
+        <li className="rounded-card border border-line bg-card p-4 shadow-card">
+          <h2 className="font-serif text-xl">Sign in</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            {status.auth === "sign_in"
+              ? "A password protects writes. The public pages stay readable."
+              : "No admin password is set, so the desk is read only."}
+          </p>
+        </li>
+      </ul>
       <ul className="grid gap-3 sm:grid-cols-2">
         {rows.map((row) => {
           const value = flags[row.key];
@@ -64,6 +84,25 @@ export default function IntegrationsPage() {
           ))}
         </ul>
       </section>
+      {access.canRestore ? (
+        <section className="mt-6 rounded-card border border-line bg-card p-4 shadow-card">
+          <h2 className="font-serif text-xl">Access log</h2>
+          {desk.security().length === 0 ? (
+            <p className="mt-3 text-sm text-muted">No sign in or write events yet.</p>
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm">
+              {desk.security().slice(0, 12).map((event) => (
+                <li key={event.id} className="border-b border-line py-2 last:border-0">
+                  <p>
+                    {event.action} <span className="text-muted">· {event.actor}</span>
+                  </p>
+                  <p className="text-muted">{formatDateTime(event.at)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

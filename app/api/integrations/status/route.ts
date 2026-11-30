@@ -1,10 +1,8 @@
-import { guard, json } from "@/lib/http";
-import { getDesk } from "@/lib/store";
+import { integrationStatus } from "@/lib/env";
+import { withApi } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
-  const blocked = guard(request);
-  if (blocked) return blocked;
-  return json({ integrations: getDesk().status() });
+  return withApi(request, "public", async () => ({ integrations: integrationStatus() }));
 }

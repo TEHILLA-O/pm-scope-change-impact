@@ -4,9 +4,10 @@ import { formatMoney, signedDays, signedPercent } from "@/lib/format";
 import { recommendationLabel } from "@/lib/labels";
 import { getDesk } from "@/lib/store";
 
-export default function MethodPage() {
-  const request = getDesk().request("cr_1842");
-  const project = request ? getDesk().project(request.projectId) : null;
+export default async function MethodPage() {
+  const desk = await getDesk();
+  const request = desk.request("cr_1842");
+  const project = request ? desk.project(request.projectId) : null;
 
   return (
     <div className="max-w-3xl">
