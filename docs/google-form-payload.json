@@ -1,0 +1,15 @@
+{
+  "project": "Meridian Bank",
+  "title": "Freeze card from the pilot",
+  "description": "Add a freeze control to the card area already in the pilot. Acceptance is the single control on the card screen.",
+  "type": "scope",
+  "requestedBy": "Helen Cho",
+  "requesterRole": "Client sponsor",
+  "priority": "high",
+  "estimatedCost": 4000,
+  "scopeWeight": 5,
+  "newDeliverable": "Card freeze",
+  "extraDays": 4,
+  "person": "Idris Okonkwo",
+  "extraWeeklyHours": 4
+}

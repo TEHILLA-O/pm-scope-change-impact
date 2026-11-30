@@ -1,0 +1,159 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --paper: #f3f0e8;
+  --ink: #1b2433;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, rgba(23, 35, 58, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 35, 58, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid #e08a1e;
+  outline-offset: 3px;
+}
+
+.press {
+  transition: transform 160ms var(--ease-out);
+}
+
+.press:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lift {
+    transition: transform 180ms var(--ease-out);
+  }
+
+  .lift:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.rise {
+  animation: rise 420ms var(--ease-out) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.gauge-arc {
+  transition: stroke-dashoffset 640ms var(--ease-out);
+  @starting-style {
+    stroke-dashoffset: var(--gauge-full);
+  }
+}
+
+.bar-fill {
+  transform-origin: left center;
+  transition: transform 520ms var(--ease-out);
+  @starting-style {
+    transform: scaleX(0.04);
+  }
+}
+
+.popover-motion {
+  transform-origin: var(--radix-tooltip-content-transform-origin, var(--radix-select-content-transform-origin, center));
+  transition:
+    transform 160ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+
+.popover-motion[data-state="closed"] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.modal-motion {
+  transform-origin: center;
+  transition:
+    transform 220ms var(--ease-out),
+    opacity 220ms var(--ease-out);
+}
+
+.modal-motion[data-state="closed"] {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.98);
+}
+
+.overlay-motion {
+  transition: opacity 200ms var(--ease-out);
+}
+
+.overlay-motion[data-state="closed"] {
+  opacity: 0;
+}
+
+.sheet-motion {
+  transition: transform 280ms var(--ease-out);
+}
+
+.sheet-motion[data-state="closed"] {
+  transform: translateX(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .press:active,
+  .lift:hover {
+    transform: none;
+  }
+
+  .rise {
+    animation: fade 180ms ease both;
+  }
+
+  .gauge-arc,
+  .bar-fill,
+  .popover-motion,
+  .modal-motion,
+  .sheet-motion {
+    transition: none;
+  }
+
+  .sheet-motion[data-state="closed"] {
+    transform: none;
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}

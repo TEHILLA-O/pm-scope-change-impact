@@ -1,0 +1,108 @@
+{
+  "name": "Scope Change Impact Analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Import this workflow and set SCOPE_DESK_URL to the deployed app, including https and with no trailing slash.\n\nThe webhook accepts a Google Forms style payload and posts it to /api/integrations/google-forms.\nThe weekday trigger lists incoming requests from /api/requests.\n\nIf DESK_API_TOKEN or GOOGLE_FORMS_WEBHOOK_SECRET is set on the app, add the matching headers on the HTTP nodes.\n\nThis workflow never posts to Slack or Gmail. The app keeps those as drafts until a person approves the send.",
+        "height": 280,
+        "width": 420
+      },
+      "id": "note-1",
+      "name": "How to use this",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [40, 80]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scope-change",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-1",
+      "name": "Change request webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [520, 220],
+      "webhookId": "scope-change"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SCOPE_DESK_URL}}/api/integrations/google-forms",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body ?? $json) }}",
+        "options": {}
+      },
+      "id": "http-1",
+      "name": "Run the desk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 220]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "sched-1",
+      "name": "Weekday morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [520, 460]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.SCOPE_DESK_URL}}/api/requests?status=incoming",
+        "options": {}
+      },
+      "id": "http-2",
+      "name": "List incoming",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [820, 460]
+    }
+  ],
+  "connections": {
+    "Change request webhook": {
+      "main": [
+        [
+          {
+            "node": "Run the desk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekday morning": {
+      "main": [
+        [
+          {
+            "node": "List incoming",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
