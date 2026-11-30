@@ -22,7 +22,7 @@ export default async function RequestsPage({
   const { status } = await searchParams;
   const allowed: RequestStatus[] = ["incoming", "approved", "approved_with_conditions", "deferred", "rejected"];
   const filter = allowed.find((item) => item === status);
-  const desk = getDesk();
+  const desk = await getDesk();
   const requests = desk.requests({ status: filter });
   const names = new Map(desk.projects().map((project) => [project.id, project.name]));
 

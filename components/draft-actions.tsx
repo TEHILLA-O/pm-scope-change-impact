@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { releaseDraft } from "@/lib/actions";
@@ -12,9 +13,13 @@ import { Select } from "@/components/ui/select";
 export function DraftList({
   drafts,
   people,
+  canWrite,
+  mode,
 }: {
   drafts: DraftMessage[];
   people: { id: string; name: string; role: string }[];
+  canWrite: boolean;
+  mode: "read_only" | "sign_in";
 }) {
   const router = useRouter();
   const [actor, setActor] = useState(people.find((person) => person.id === "amira")?.name ?? people[0]?.name ?? "");
@@ -29,7 +34,7 @@ export function DraftList({
       const result = await releaseDraft(id, actor);
       setPendingId(null);
       if (!result.ok) {
-        setError(result.error);
+        setError(result.error ?? "The message could not be sent. The draft is still waiting.");
         return;
       }
       toast(
@@ -78,7 +83,7 @@ export function DraftList({
               {draft.sentAt ? `Released ${formatDateTime(draft.sentAt)}` : `Written ${formatDateTime(draft.createdAt)}`}
               {draft.status === "sent" && draft.mocked ? " · Demo outbox" : ""}
             </p>
-            {draft.status === "draft" ? (
+            {draft.status === "draft" && canWrite ? (
               <Button
                 type="button"
                 className="mt-3"
@@ -88,6 +93,17 @@ export function DraftList({
               >
                 {pendingId === draft.id ? "Sending" : "Approve send"}
               </Button>
+            ) : null}
+            {draft.status === "draft" && !canWrite ? (
+              <p className="mt-3 text-sm text-muted">
+                {mode === "sign_in" ? (
+                  <Link href="/login" className="underline decoration-line underline-offset-4">
+                    Sign in to send this draft
+                  </Link>
+                ) : (
+                  "Sending is off in the read only demo."
+                )}
+              </p>
             ) : null}
           </li>
         ))}

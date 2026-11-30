@@ -715,5 +715,6 @@ export function buildDatabase(): Database {
     drafts,
     sheets,
     notion,
+    security: [],
   };
 }

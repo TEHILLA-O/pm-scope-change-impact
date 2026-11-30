@@ -1,7 +1,5 @@
 import "server-only";
 
-import fs from "fs";
-import path from "path";
 import { appendSheetRow } from "@/lib/adapters/sheets";
 import { sendGmail } from "@/lib/adapters/gmail";
 import { saveNotionPage } from "@/lib/adapters/notion";
@@ -9,8 +7,12 @@ import { sendSlack } from "@/lib/adapters/slack";
 import { narrate } from "@/lib/ai/narrate";
 import { analyzeChange } from "@/lib/analyze";
 import { integrationStatus } from "@/lib/env";
+import { PublicError } from "@/lib/errors";
 import { decisionStatus, statusLabel } from "@/lib/labels";
+import { log } from "@/lib/log";
 import { buildDatabase } from "@/lib/seed";
+import { getRepo } from "@/lib/storage";
+import type { Repo } from "@/lib/storage/sql";
 import type {
   AuditEntry,
   ChangeDraft,
@@ -18,59 +20,18 @@ import type {
   Database,
   DraftMessage,
   RecommendationKind,
+  SecurityEvent,
 } from "@/lib/types";
 
-const STAMP = "seed1";
-const FILE = path.join(process.cwd(), ".data", "store.json");
-
-type Persisted = Database & { stamp: string };
-
-const globalStore = globalThis as unknown as { __scopeDesk?: Persisted };
-
-function persist(db: Persisted) {
-  try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify(db));
-  } catch {
-    // A read only server keeps the log in memory for this process only.
-  }
-}
-
-function fresh(): Persisted {
-  return { ...buildDatabase(), stamp: STAMP };
-}
-
-function load(): Persisted {
-  if (process.env.SCOPE_STORE === "memory") return fresh();
-  try {
-    if (fs.existsSync(FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(FILE, "utf8")) as Persisted;
-      if (parsed?.version === 1 && parsed.stamp === STAMP && Array.isArray(parsed.requests)) {
-        return parsed;
-      }
-    }
-  } catch {
-    // Fall through to the sample desk.
-  }
-  const db = fresh();
-  persist(db);
-  return db;
-}
-
-function database(): Persisted {
-  if (!globalStore.__scopeDesk) globalStore.__scopeDesk = load();
-  return globalStore.__scopeDesk;
-}
-
-function projectOrThrow(projectId: string) {
-  const project = database().projects.find((item) => item.id === projectId);
-  if (!project) throw new Error("That project is not on the desk.");
+function projectOrThrow(db: Database, projectId: string) {
+  const project = db.projects.find((item) => item.id === projectId);
+  if (!project) throw new PublicError("That project is not on the desk.", 404);
   return project;
 }
 
-function requestOrThrow(id: string) {
-  const request = database().requests.find((item) => item.id === id || item.reference === id);
-  if (!request) throw new Error("That change request is not on the desk.");
+function requestOrThrow(db: Database, id: string) {
+  const request = db.requests.find((item) => item.id === id || item.reference === id);
+  if (!request) throw new PublicError("That change request is not on the desk.", 404);
   return request;
 }
 
@@ -82,8 +43,8 @@ function nextIdentity(db: Database) {
   return { id: `cr_${next}`, reference: `CR ${next}` };
 }
 
-function draftPair(request: ChangeRequest, at: string): DraftMessage[] {
-  const project = projectOrThrow(request.projectId);
+function draftPair(db: Database, request: ChangeRequest, at: string): DraftMessage[] {
+  const project = projectOrThrow(db, request.projectId);
   const email = "studio@harborpine.example";
   return [
     {
@@ -115,8 +76,8 @@ function draftPair(request: ChangeRequest, at: string): DraftMessage[] {
   ];
 }
 
-async function attachNarrative(request: ChangeRequest) {
-  const project = projectOrThrow(request.projectId);
+async function attachNarrative(db: Database, request: ChangeRequest) {
+  const project = projectOrThrow(db, request.projectId);
   request.recommendation = await narrate(
     {
       impact: request.impact,
@@ -127,10 +88,9 @@ async function attachNarrative(request: ChangeRequest) {
   );
 }
 
-export function getDesk() {
-  const db = database();
-
+function createDesk(repo: Repo, db: Database) {
   return {
+    mode: repo.kind,
     people: () => db.people,
     projects: () => db.projects,
     project: (id: string) => db.projects.find((item) => item.id === id) ?? null,
@@ -147,14 +107,27 @@ export function getDesk() {
         .filter((entry) => (requestId ? entry.requestId === requestId : true))
         .slice()
         .sort((a, b) => (a.at < b.at ? 1 : -1)),
-    drafts: (requestId?: string) =>
-      db.drafts.filter((draft) => (requestId ? draft.requestId === requestId : true)),
+    drafts: (requestId?: string) => db.drafts.filter((draft) => (requestId ? draft.requestId === requestId : true)),
     notion: () => db.notion.slice().sort((a, b) => (a.at < b.at ? 1 : -1)),
     sheets: () => db.sheets.slice().sort((a, b) => (a.at < b.at ? 1 : -1)),
+    security: () => db.security.slice().sort((a, b) => (a.at < b.at ? 1 : -1)),
     status: () => integrationStatus(),
 
+    async recordSecurity(action: string, actor: string, note: string) {
+      const event: SecurityEvent = {
+        id: `sec_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        at: new Date().toISOString(),
+        actor,
+        action,
+        note,
+      };
+      await repo.saveSecurity(event);
+      if (!db.security.some((item) => item.id === event.id)) db.security.push(event);
+      return event;
+    },
+
     async submit(draft: ChangeDraft): Promise<ChangeRequest> {
-      const project = projectOrThrow(draft.projectId);
+      const project = projectOrThrow(db, draft.projectId);
       const facts = analyzeChange(project, db.projects, db.people, draft.effects);
       const identity = nextIdentity(db);
       const createdAt = new Date().toISOString();
@@ -173,10 +146,12 @@ export function getDesk() {
         effects: draft.effects,
         ...facts,
       };
-      await attachNarrative(request);
-      db.requests.push(request);
-      db.drafts.push(...draftPair(request, createdAt));
-      db.audit.push({
+      await attachNarrative(db, request);
+      await repo.saveRequest(request);
+      if (!db.requests.some((item) => item.id === request.id)) db.requests.push(request);
+      const drafts = draftPair(db, request, createdAt);
+      for (const item of drafts) await repo.saveDraft(item);
+      const entry: AuditEntry = {
         id: `audit_${request.id}_analysis`,
         requestId: request.id,
         at: createdAt,
@@ -187,21 +162,23 @@ export function getDesk() {
         toStatus: "incoming",
         notionPageId: null,
         notionMocked: true,
-      });
-      persist(db);
+      };
+      await repo.saveAudit(entry);
+      log("info", "change submitted", { requestId: request.id, projectId: request.projectId });
       return request;
     },
 
     async reanalyze(id: string): Promise<ChangeRequest> {
-      const request = requestOrThrow(id);
-      const project = projectOrThrow(request.projectId);
+      const request = requestOrThrow(db, id);
+      const project = projectOrThrow(db, request.projectId);
       const facts = analyzeChange(project, db.projects, db.people, request.effects);
       request.impact = facts.impact;
       request.risk = facts.risk;
       request.recommendation = facts.recommendation;
-      await attachNarrative(request);
+      await attachNarrative(db, request);
+      await repo.saveRequest(request);
       const at = new Date().toISOString();
-      db.audit.push({
+      const entry: AuditEntry = {
         id: `audit_${request.id}_rerun_${Date.now().toString(36)}`,
         requestId: request.id,
         at,
@@ -212,8 +189,8 @@ export function getDesk() {
         toStatus: request.status,
         notionPageId: null,
         notionMocked: true,
-      });
-      persist(db);
+      };
+      await repo.saveAudit(entry);
       return request;
     },
 
@@ -223,8 +200,8 @@ export function getDesk() {
       actor: string;
       note: string;
     }): Promise<{ request: ChangeRequest; notionMocked: boolean; notionError: string | null }> {
-      const request = requestOrThrow(input.id);
-      const project = projectOrThrow(request.projectId);
+      const request = requestOrThrow(db, input.id);
+      const project = projectOrThrow(db, request.projectId);
       const fromStatus = request.status;
       const toStatus = decisionStatus(input.decision);
       const at = new Date().toISOString();
@@ -239,9 +216,10 @@ export function getDesk() {
         const page = await saveNotionPage({ title, body });
         notionMocked = page.mocked;
         notionPageId = page.id;
-        db.notion.push(page);
+        await repo.saveNotion(page);
       } catch (error) {
-        notionError = error instanceof Error ? error.message : "Notion did not accept the page.";
+        log("warn", "notion write failed", { message: error instanceof Error ? error.message : "failed" });
+        notionError = "Notion did not accept the page.";
         notionMocked = true;
       }
 
@@ -256,10 +234,11 @@ export function getDesk() {
           input.note,
         ]);
         sheetMocked = sheet.mocked;
-      } catch {
+      } catch (error) {
+        log("warn", "sheets write failed", { message: error instanceof Error ? error.message : "failed" });
         sheetMocked = true;
       }
-      db.sheets.push({
+      await repo.saveSheet({
         id: `sheet_${request.id}_${Date.now().toString(36)}`,
         at,
         reference: request.reference,
@@ -275,21 +254,24 @@ export function getDesk() {
         at,
         actor: input.actor,
         action: statusLabel[toStatus],
-        note: notionError ? `${input.note} The Notion page could not be saved. The decision remains in the studio log.` : input.note,
+        note: notionError
+          ? `${input.note} The Notion page could not be saved. The decision remains in the studio log.`
+          : input.note,
         fromStatus,
         toStatus,
         notionPageId,
         notionMocked,
       };
-      db.audit.push(entry);
-      db.drafts.push(...draftPair(request, at));
-      persist(db);
+      await repo.saveAudit(entry);
+      await repo.saveRequest(request);
+      for (const item of draftPair(db, request, at)) await repo.saveDraft(item);
+      log("info", "decision recorded", { requestId: request.id, status: toStatus, actor: input.actor });
       return { request, notionMocked, notionError };
     },
 
     async releaseDraft(id: string, actor: string): Promise<DraftMessage> {
       const draft = db.drafts.find((item) => item.id === id);
-      if (!draft) throw new Error("That draft is not on the desk.");
+      if (!draft) throw new PublicError("That draft is not on the desk.", 404);
       if (draft.status === "sent") return draft;
       const result =
         draft.channel === "slack"
@@ -299,7 +281,9 @@ export function getDesk() {
       draft.status = "sent";
       draft.sentAt = at;
       draft.mocked = result.mocked;
-      db.audit.push({
+      await repo.saveDraft(draft);
+      const request = requestOrThrow(db, draft.requestId);
+      await repo.saveAudit({
         id: `audit_draft_${draft.id}`,
         requestId: draft.requestId,
         at,
@@ -307,20 +291,27 @@ export function getDesk() {
         action: result.mocked ? "Draft kept in the demo outbox" : "Message sent",
         note: `${draft.channel === "slack" ? "Slack" : "Email"} for ${draft.destinationLabel}.`,
         fromStatus: null,
-        toStatus: requestOrThrow(draft.requestId).status,
+        toStatus: request.status,
         notionPageId: null,
         notionMocked: true,
       });
-      persist(db);
+      log("info", "draft released", { draftId: draft.id, mocked: result.mocked, actor });
       return draft;
     },
 
-    reset() {
-      globalStore.__scopeDesk = fresh();
-      persist(globalStore.__scopeDesk);
-      return globalStore.__scopeDesk;
+    async reset() {
+      const next = buildDatabase();
+      await repo.replaceAll(next);
+      log("info", "sample desk restored");
+      return next;
     },
   };
+}
+
+export async function getDesk() {
+  const repo = await getRepo();
+  const db = await repo.load();
+  return createDesk(repo, db);
 }
 
 export function listCatalog() {
@@ -334,6 +325,7 @@ export function listCatalog() {
       { method: "GET", path: "/api/projects/:id/plan" },
       { method: "GET", path: "/api/requests" },
       { method: "POST", path: "/api/requests" },
+      { method: "POST", path: "/api/requests/preview" },
       { method: "GET", path: "/api/requests/:id" },
       { method: "POST", path: "/api/requests/:id/analyze" },
       { method: "POST", path: "/api/requests/:id/decide" },

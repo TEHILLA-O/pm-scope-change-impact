@@ -1,23 +1,21 @@
-import { FormMapError, mapGoogleForm } from "@/lib/forms";
-import { fail, json, webhookGuard } from "@/lib/http";
+import { mapGoogleForm } from "@/lib/forms";
+import { fail, json, readJson, withApi } from "@/lib/http";
+import { GoogleFormSchema } from "@/lib/schemas";
 import { getDesk } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
-  const blocked = webhookGuard(request);
-  if (blocked) return blocked;
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return fail("The body is not valid JSON.");
-  }
-  const body = (payload ?? {}) as { answers?: unknown };
-  const source = body.answers ?? payload;
-  try {
-    const desk = getDesk();
-    const draft = mapGoogleForm(source, desk.projects(), desk.people());
+export function POST(request: Request) {
+  return withApi(request, "write", async () => {
+    const secret = process.env.GOOGLE_FORMS_WEBHOOK_SECRET;
+    if (secret && request.headers.get("x-webhook-secret") !== secret) return fail("Unauthorized", 401);
+    const body = await readJson(request);
+    if (body instanceof Response) return body;
+    const payload = (body ?? {}) as { answers?: unknown };
+    const parsed = GoogleFormSchema.safeParse(payload.answers ?? body);
+    if (!parsed.success) return fail("Check the form fields and try again.");
+    const desk = await getDesk();
+    const draft = mapGoogleForm(parsed.data, desk.projects(), desk.people());
     const created = await desk.submit(draft);
     return json(
       {
@@ -27,9 +25,5 @@ export async function POST(request: Request) {
       },
       201,
     );
-  } catch (error) {
-    if (error instanceof FormMapError) return fail(error.message, 422);
-    const message = error instanceof Error ? error.message : "The form could not be read.";
-    return fail(message);
-  }
+  });
 }

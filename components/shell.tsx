@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { signOut } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 
 const links = [
@@ -62,7 +63,49 @@ function NavLinks({
   );
 }
 
-export function Shell({ children, incoming }: { children: React.ReactNode; incoming: number }) {
+function AccessBanner({
+  access,
+}: {
+  access: { mode: "read_only" | "sign_in"; role: "admin" | "reviewer" | null };
+}) {
+  if (access.mode === "read_only") {
+    return (
+      <p className="border-b border-line bg-amber-soft px-4 py-2 text-sm leading-6 text-ink" role="status">
+        Read only demo. You can look through the sample studio. A new request previews the reading and is not saved.
+      </p>
+    );
+  }
+  if (!access.role) {
+    return (
+      <p className="border-b border-line bg-amber-soft px-4 py-2 text-sm leading-6 text-ink" role="status">
+        Sign in to record a decision or send a draft.{" "}
+        <Link href="/login" className="underline decoration-line underline-offset-4">
+          Sign in
+        </Link>
+      </p>
+    );
+  }
+  return (
+    <p className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-[#f7f3eb] px-4 py-2 text-sm text-ink" role="status">
+      <span>Signed in as {access.role === "admin" ? "admin" : "reviewer"}.</span>
+      <form action={signOut}>
+        <button type="submit" className="underline decoration-line underline-offset-4">
+          Sign out
+        </button>
+      </form>
+    </p>
+  );
+}
+
+export function Shell({
+  children,
+  incoming,
+  access,
+}: {
+  children: React.ReactNode;
+  incoming: number;
+  access: { mode: "read_only" | "sign_in"; role: "admin" | "reviewer" | null };
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -81,6 +124,11 @@ export function Shell({ children, incoming }: { children: React.ReactNode; incom
           </span>
         </Link>
         <NavLinks pathname={pathname} incoming={incoming} />
+        {access.mode === "sign_in" && !access.role ? (
+          <Link href="/login" className="mt-4 rounded-2xl px-3 py-2 text-sm text-white/80">
+            Sign in
+          </Link>
+        ) : null}
         <Link
           href="/requests/new"
           className="press mt-auto flex h-10 items-center justify-center gap-2 rounded-full bg-amber text-sm font-medium text-navy"
@@ -119,6 +167,7 @@ export function Shell({ children, incoming }: { children: React.ReactNode; incom
             <NavLinks pathname={pathname} incoming={incoming} onNavigate={() => setOpen(false)} />
           </DialogContent>
         </Dialog>
+        <AccessBanner access={access} />
         <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-8">{children}</main>
       </div>
     </div>

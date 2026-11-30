@@ -1,34 +1,23 @@
-import { fail, guard, json } from "@/lib/http";
-import { bodyToDraft, ChangeBodySchema } from "@/lib/schemas";
+import { fail, json, queryValues, readJson, withApi } from "@/lib/http";
+import { bodyToDraft, ChangeBodySchema, RequestListQuery } from "@/lib/schemas";
 import { getDesk } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
-  const blocked = guard(request);
-  if (blocked) return blocked;
-  const url = new URL(request.url);
-  const status = url.searchParams.get("status") ?? undefined;
-  const projectId = url.searchParams.get("projectId") ?? undefined;
-  return json({ requests: getDesk().requests({ status, projectId }) });
+  return withApi(request, "public", async () => {
+    const parsed = RequestListQuery.safeParse(queryValues(request));
+    if (!parsed.success) return fail("Check the query and try again.");
+    const desk = await getDesk();
+    return { requests: desk.requests(parsed.data) };
+  });
 }
 
-export async function POST(request: Request) {
-  const blocked = guard(request);
-  if (blocked) return blocked;
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return fail("The body is not valid JSON.");
-  }
-  const parsed = ChangeBodySchema.safeParse(payload);
-  if (!parsed.success) return fail("Check the change fields and try again.");
-  try {
-    const created = await getDesk().submit(bodyToDraft(parsed.data));
+export function POST(request: Request) {
+  return withApi(request, "write", async () => {
+    const body = await readJson(request, ChangeBodySchema);
+    if (body instanceof Response) return body;
+    const created = await (await getDesk()).submit(bodyToDraft(body));
     return json({ request: created }, 201);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "The desk could not read that change.";
-    return fail(message);
-  }
+  });
 }

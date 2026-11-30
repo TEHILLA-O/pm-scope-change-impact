@@ -1,3 +1,5 @@
+import { log } from "@/lib/log";
+import { fetchRetry } from "@/lib/net";
 import type { NotionPage } from "@/lib/types";
 
 type NotionInput = {
@@ -22,7 +24,7 @@ export async function saveNotionPage(input: NotionInput): Promise<NotionPage> {
     };
   }
 
-  const response = await fetch("https://api.notion.com/v1/pages", {
+  const response = await fetchRetry("https://api.notion.com/v1/pages", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -49,8 +51,8 @@ export async function saveNotionPage(input: NotionInput): Promise<NotionPage> {
   });
 
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail.slice(0, 180) || "Notion did not accept the page.");
+    log("warn", "notion rejected the page", { status: response.status });
+    throw new Error("Notion did not accept the page.");
   }
 
   const page = (await response.json()) as { id: string; url?: string };

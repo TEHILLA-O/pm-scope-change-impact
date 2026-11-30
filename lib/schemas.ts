@@ -93,7 +93,33 @@ export const DecisionBodySchema = z.object({
 });
 
 export const DecideRequestSchema = DecisionBodySchema.extend({
-  id: z.string().min(2),
+  id: z.string().min(2).max(80),
+});
+
+export const IdSchema = z.string().min(2).max(80).regex(/^[A-Za-z0-9_ ]+$/);
+
+export const RequestListQuery = z.object({
+  status: z.enum(["incoming", "approved", "approved_with_conditions", "deferred", "rejected"]).optional(),
+  projectId: z.string().min(1).max(40).optional(),
+});
+
+export const AuditQuery = z.object({
+  requestId: z.string().min(2).max(80).optional(),
+});
+
+export const ReleaseDraftSchema = z.object({
+  actor: z.string().min(2).max(80).optional(),
+});
+
+export const ClientErrorSchema = z.object({
+  message: z.string().min(1).max(300),
+});
+
+export const McpMessageSchema = z.object({
+  jsonrpc: z.string().max(20).optional(),
+  id: z.union([z.string().max(80), z.number(), z.null()]).optional(),
+  method: z.string().min(1).max(80),
+  params: z.unknown().optional(),
 });
 
 export const NarrativeSchema = z.object({

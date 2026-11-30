@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Import this workflow and set SCOPE_DESK_URL to the deployed app, including https and with no trailing slash.\n\nThe webhook accepts a Google Forms style payload and posts it to /api/integrations/google-forms.\nThe weekday trigger lists incoming requests from /api/requests.\n\nIf DESK_API_TOKEN or GOOGLE_FORMS_WEBHOOK_SECRET is set on the app, add the matching headers on the HTTP nodes.\n\nThis workflow never posts to Slack or Gmail. The app keeps those as drafts until a person approves the send.",
+        "content": "Import this workflow and set SCOPE_DESK_URL to the deployed app, including https and with no trailing slash.\n\nThe webhook accepts a Google Forms style payload and posts it to /api/integrations/google-forms.\nThe weekday trigger lists incoming requests from /api/requests.\n\nIf DESK_API_TOKEN is set, the form POST needs Authorization Bearer. The weekday GET of incoming requests stays public. If GOOGLE_FORMS_WEBHOOK_SECRET is set, also send x-webhook-secret.\n\nThis workflow never posts to Slack or Gmail. The app keeps those as drafts until a person approves the send.",
         "height": 280,
         "width": 420
       },

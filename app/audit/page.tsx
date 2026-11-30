@@ -3,8 +3,8 @@ import { PageIntro } from "@/components/visuals";
 import { formatDateTime } from "@/lib/format";
 import { getDesk } from "@/lib/store";
 
-export default function AuditPage() {
-  const desk = getDesk();
+export default async function AuditPage() {
+  const desk = await getDesk();
   const audit = desk.audit();
   const requests = new Map(desk.requests().map((request) => [request.id, request]));
 
@@ -15,6 +15,9 @@ export default function AuditPage() {
         title="Who decided, and when"
         lede="Analysis, human decisions, and released drafts are kept in order. Notion pages are noted when a decision is stored."
       />
+      {audit.length === 0 ? (
+        <p className="rounded-card border border-line bg-card p-6 text-sm text-muted">The log is empty.</p>
+      ) : null}
       <ol className="space-y-3">
         {audit.map((entry) => {
           const request = requests.get(entry.requestId);

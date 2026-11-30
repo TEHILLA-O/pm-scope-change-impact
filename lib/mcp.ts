@@ -1,6 +1,13 @@
-import { mapGoogleForm } from "@/lib/forms";
+import { PublicError } from "@/lib/errors";
+import { FormMapError, mapGoogleForm } from "@/lib/forms";
 import { bodyToDraft, ChangeBodySchema, DecideRequestSchema } from "@/lib/schemas";
 import { getDesk } from "@/lib/store";
+
+const writeTools = new Set(["submit_change_request", "ingest_google_form", "decide_change_request"]);
+
+export function mcpToolWrites(name: string) {
+  return writeTools.has(name);
+}
 
 const tools = [
   {
@@ -60,7 +67,7 @@ const tools = [
 ];
 
 async function callTool(name: string, args: Record<string, unknown>) {
-  const desk = getDesk();
+  const desk = await getDesk();
   if (name === "list_projects") {
     return desk.projects().map((project) => ({
       id: project.id,
@@ -157,7 +164,10 @@ export async function handleMcp(body: unknown) {
         },
       };
     } catch (error) {
-      const text = error instanceof Error ? error.message : "The tool failed.";
+      const text =
+        error instanceof PublicError || error instanceof FormMapError
+          ? error.message
+          : "The tool failed.";
       return {
         jsonrpc: "2.0",
         id,

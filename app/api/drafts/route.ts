@@ -1,11 +1,13 @@
-import { guard, json } from "@/lib/http";
+import { fail, queryValues, withApi } from "@/lib/http";
+import { AuditQuery } from "@/lib/schemas";
 import { getDesk } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
-  const blocked = guard(request);
-  if (blocked) return blocked;
-  const requestId = new URL(request.url).searchParams.get("requestId") ?? undefined;
-  return json({ drafts: getDesk().drafts(requestId) });
+  return withApi(request, "public", async () => {
+    const parsed = AuditQuery.safeParse(queryValues(request));
+    if (!parsed.success) return fail("Check the query and try again.");
+    return { drafts: (await getDesk()).drafts(parsed.data.requestId) };
+  });
 }

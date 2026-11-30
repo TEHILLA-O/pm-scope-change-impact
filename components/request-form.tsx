@@ -2,7 +2,9 @@
 
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { createRequest } from "@/lib/actions";
+import { createRequest, previewRequest } from "@/lib/actions";
+import { signedDays, signedPercent } from "@/lib/format";
+import { recommendationLabel } from "@/lib/labels";
 import { schedulePlan } from "@/lib/critical-path";
 import type { Priority, RequestType } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -43,19 +45,39 @@ const priorities: { value: Priority; label: string }[] = [
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div>
+    <label className="block">
       <span className="mb-1 block text-sm text-muted">{label}</span>
       {children}
-    </div>
+    </label>
   );
 }
 
 const inputClass = "h-10 w-full rounded-2xl border border-line bg-white px-3 text-sm text-ink";
 
-export function RequestForm({ projects, people }: { projects: FormProject[]; people: FormPerson[] }) {
+type Preview = {
+  recommendation: "approve" | "approve_with_conditions" | "defer" | "reject";
+  summary: string;
+  overallScore: number;
+  scopePercent: number;
+  costPercent: number;
+  resourcePercent: number;
+  scheduleDeltaDays: number;
+  conditions: string[];
+};
+
+export function RequestForm({
+  projects,
+  people,
+  mode,
+}: {
+  projects: FormProject[];
+  people: FormPerson[];
+  mode: "save" | "preview";
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -150,9 +172,18 @@ export function RequestForm({ projects, people }: { projects: FormProject[]; peo
     };
 
     start(async () => {
+      if (mode === "preview") {
+        const result = await previewRequest(payload);
+        if (!result.ok) {
+          setError(result.error ?? "Check the form and try again.");
+          return;
+        }
+        setPreview(result);
+        return;
+      }
       const result = await createRequest(payload);
       if (!result.ok) {
-        setError(result.error);
+        setError(result.error ?? "The desk could not read that change.");
         return;
       }
       router.push(`/requests/${result.id}`);
@@ -302,13 +333,25 @@ export function RequestForm({ projects, people }: { projects: FormProject[]; peo
         </div>
       </section>
 
+      {preview ? (
+        <section className="rounded-2xl border border-line bg-[#f7f3eb] p-4" aria-live="polite">
+          <p className="text-sm text-muted">Preview only. This reading is not saved.</p>
+          <p className="mt-2 font-serif text-3xl">{preview.overallScore}</p>
+          <p className="mt-1 text-sm font-medium">{recommendationLabel[preview.recommendation]}</p>
+          <p className="mt-2 text-sm leading-6">{preview.summary}</p>
+          <p className="mt-2 text-sm text-muted">
+            Scope {signedPercent(preview.scopePercent)} · Cost {signedPercent(preview.costPercent)} · Load{" "}
+            {signedPercent(preview.resourcePercent)} · Timeline {signedDays(preview.scheduleDeltaDays)}
+          </p>
+        </section>
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-rose">
           {error}
         </p>
       ) : null}
       <Button type="submit" disabled={pending}>
-        {pending ? "Reading the change" : "Run impact analysis"}
+        {pending ? "Reading the change" : mode === "preview" ? "Preview the reading" : "Run impact analysis"}
       </Button>
     </form>
   );

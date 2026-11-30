@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const desk = getDesk();
+  const desk = await getDesk();
   const project = desk.project(id);
   if (!project) notFound();
   const plan = schedulePlan(project.tasks);
