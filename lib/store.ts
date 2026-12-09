@@ -288,7 +288,7 @@ function createDesk(repo: Repo, db: Database) {
         requestId: draft.requestId,
         at,
         actor,
-        action: result.mocked ? "Draft kept in the demo outbox" : "Message sent",
+        action: result.mocked ? "Draft kept in the outbox" : "Message sent",
         note: `${draft.channel === "slack" ? "Slack" : "Email"} for ${draft.destinationLabel}.`,
         fromStatus: null,
         toStatus: request.status,

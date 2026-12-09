@@ -51,7 +51,7 @@ describe("hardening", () => {
   it("keeps the new banners free of dashes", () => {
     const banner = fs.readFileSync("components/shell.tsx", "utf8");
     const copy = [
-      "Read only demo. You can look through the sample studio. A new request previews the reading and is not saved.",
+      "Read only. You can look through the sample studio. A new request previews the reading and is not saved.",
       "Sign in to record a decision or send a draft.",
       "Sign out",
     ];

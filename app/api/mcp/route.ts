@@ -39,7 +39,7 @@ export async function POST(request: Request) {
                 type: "text",
                 text: authConfigured()
                   ? "Sign in or set an API key before writing."
-                  : "This public demo is read only.",
+                  : "This site is read only.",
               },
             ],
           },

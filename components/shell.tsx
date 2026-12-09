@@ -71,7 +71,7 @@ function AccessBanner({
   if (access.mode === "read_only") {
     return (
       <p className="border-b border-line bg-amber-soft px-4 py-2 text-sm leading-6 text-ink" role="status">
-        Read only demo. You can look through the sample studio. A new request previews the reading and is not saved.
+        Read only. You can look through the sample studio. A new request previews the reading and is not saved.
       </p>
     );
   }
