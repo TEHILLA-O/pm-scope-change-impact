@@ -40,8 +40,8 @@ export function DraftList({
       toast(
         result.mocked
           ? result.channel === "slack"
-            ? "Saved to the demo outbox. Connect Slack to deliver it."
-            : "Saved to the demo outbox. Connect Gmail to deliver it."
+            ? "Saved to the outbox. Connect Slack to deliver it."
+            : "Saved to the outbox. Connect Gmail to deliver it."
           : "Message sent.",
       );
       router.refresh();
@@ -81,7 +81,7 @@ export function DraftList({
             <p className="mt-1 text-sm leading-6 text-muted">{draft.body}</p>
             <p className="mt-2 text-xs text-muted">
               {draft.sentAt ? `Released ${formatDateTime(draft.sentAt)}` : `Written ${formatDateTime(draft.createdAt)}`}
-              {draft.status === "sent" && draft.mocked ? " · Demo outbox" : ""}
+              {draft.status === "sent" && draft.mocked ? " · Outbox" : ""}
             </p>
             {draft.status === "draft" && canWrite ? (
               <Button
@@ -101,7 +101,7 @@ export function DraftList({
                     Sign in to send this draft
                   </Link>
                 ) : (
-                  "Sending is off in the read only demo."
+                  "Sending is off while the site is read only."
                 )}
               </p>
             ) : null}

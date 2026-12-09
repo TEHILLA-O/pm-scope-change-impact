@@ -22,7 +22,7 @@ export default async function NewRequestPage() {
         lede={
           access.canWrite
             ? "The desk scores cost, the critical path, scope weight, and weekly load as soon as you submit. Nothing is sent onward."
-            : "This public demo previews the reading. Nothing is saved until you sign in."
+            : "This site previews the reading. Nothing is saved until you sign in."
         }
       />
       <Card>

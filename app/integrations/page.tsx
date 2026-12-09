@@ -41,7 +41,7 @@ export default async function IntegrationsPage() {
           <p className="mt-2 text-sm leading-6 text-muted">
             {status.storage === "postgres"
               ? "Postgres is live. Decisions stay after a cold start."
-              : "Demo store. Set DATABASE_URL to keep decisions after a cold start."}
+              : "Memory store. Set DATABASE_URL to keep decisions after a cold start."}
           </p>
         </li>
         <li className="rounded-card border border-line bg-card p-4 shadow-card">

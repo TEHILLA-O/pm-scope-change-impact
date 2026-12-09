@@ -49,7 +49,7 @@ async function requireActor(action: "write" | "restore") {
     return {
       error: authConfigured()
         ? ("Sign in to record a change." as const)
-        : ("This public demo is read only." as const),
+        : ("This site is read only." as const),
     };
   }
   if (!allows(session.role, action)) {

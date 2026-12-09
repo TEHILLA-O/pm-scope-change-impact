@@ -59,7 +59,7 @@ export function ApprovalActions({
       setNote("");
       toast(
         result.notionMocked
-          ? "Decision recorded. Notion is in demo mode, so the page lives in the sample log."
+          ? "Decision recorded. Notion is not connected, so the page lives in the sample log."
           : "Decision recorded in Notion and in the studio log.",
       );
       router.refresh();
@@ -79,7 +79,7 @@ export function ApprovalActions({
             </Link>
           </>
         ) : (
-          "This public demo is read only. The sample decisions stay as they are."
+          "This site is read only. The sample decisions stay as they are."
         )}
       </p>
     );

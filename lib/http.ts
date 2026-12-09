@@ -52,7 +52,7 @@ export async function authorizeWrite(request: Request, need: "write" | "restore"
 
   const session = sessionFromRequest(request);
   if (session && allows(session.role, need)) return session;
-  if (!authConfigured() && !token) return fail("This public demo is read only.", 403);
+  if (!authConfigured() && !token) return fail("This site is read only.", 403);
   if (session) return fail("That action needs an admin.", 403);
   return fail("Unauthorized", 401);
 }
